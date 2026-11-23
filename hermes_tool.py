@@ -2,8 +2,9 @@
 """Authenticated CLI bridge from Hermes (or any shell agent) to Emagr.
 
 All requests carry the scoped agent bearer token. Mutations never rely on
-browser cookies or CSRF exemptions. Set EMAGR_AGENT_TOKEN and optionally
-EMAGR_URL (default http://127.0.0.1:8769).
+browser cookies or CSRF exemptions. Set EMAGR_AGENT_TOKEN (or
+EMAGR_AGENT_TOKEN_FILE) and optionally EMAGR_URL (default
+http://127.0.0.1:8769). Token-bearing requests never follow redirects.
 """
 import argparse
 import base64
@@ -23,18 +24,37 @@ def base_url():
         'IMAGE_PRIMITIVE_URL', 'http://127.0.0.1:8769')).rstrip('/')
 
 
+def token():
+    path = os.environ.get('EMAGR_AGENT_TOKEN_FILE', '')
+    if path:
+        target = Path(path).expanduser()
+        if target.stat().st_mode & 0o077:
+            raise RuntimeError('EMAGR_AGENT_TOKEN_FILE must not be group/world readable')
+        value = target.read_text().strip()
+    else:
+        value = os.environ.get('EMAGR_AGENT_TOKEN', '')
+    if not value:
+        raise RuntimeError('EMAGR_AGENT_TOKEN (or EMAGR_AGENT_TOKEN_FILE) is required')
+    return value
+
+
+def authorized_opener():
+    class NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, req, fp, code, msg, headers, newurl):
+            raise RuntimeError('unexpected redirect rejected for authenticated request')
+    return urllib.request.build_opener(NoRedirect)
+
+
 def request(path, body=None):
-    token = os.environ.get('EMAGR_AGENT_TOKEN', '')
-    if not token:
-        raise RuntimeError('EMAGR_AGENT_TOKEN is required for Emagr API access')
+    token_value = token()
     payload = None if body is None else json.dumps(body).encode()
-    headers = {'Authorization': 'Bearer ' + token}
+    headers = {'Authorization': 'Bearer ' + token_value}
     if payload is not None:
         headers['Content-Type'] = 'application/json'
     req = urllib.request.Request(base_url() + path, data=payload, headers=headers,
                                  method='POST' if payload is not None else 'GET')
     try:
-        with urllib.request.urlopen(req, timeout=240) as response:
+        with authorized_opener().open(req, timeout=240) as response:
             return json.load(response)
     except urllib.error.HTTPError as error:
         details = error.read(4096).decode(errors='replace')

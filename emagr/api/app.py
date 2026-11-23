@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hmac
+import ipaddress
 import json
 import re
 import secrets
@@ -62,6 +63,13 @@ def _default_provider(cfg):
     if cfg.provider == "http":
         return HttpProvider(cfg.adapter_url, cfg.adapter_token, cfg.provider_timeout_seconds)
     return MockProvider()
+
+
+def _is_loopback_peer(peer: str) -> bool:
+    try:
+        return ipaddress.ip_address(peer).is_loopback
+    except ValueError:
+        return False
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -156,7 +164,9 @@ class Handler(BaseHTTPRequestHandler):
             html = cfg.web_path.read_bytes()
             session = csrf = None
             if cfg.trust_localhost:
-                session, csrf = cfg.sessions.create()
+                peer = self.client_address[0]
+                if _is_loopback_peer(peer):
+                    session, csrf = cfg.sessions.create()
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(html)))

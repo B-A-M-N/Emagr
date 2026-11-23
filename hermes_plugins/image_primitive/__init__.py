@@ -37,6 +37,14 @@ def token():
     return value
 
 
+def authorized_opener():
+    """Token-bearing requests must never follow a redirect to another host."""
+    class NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, req, fp, code, msg, headers, newurl):
+            raise RuntimeError('unexpected redirect rejected for authenticated request')
+    return urllib.request.build_opener(NoRedirect)
+
+
 def api(path, payload=None):
     """Authenticated same-origin JSON client. No credentials are ever logged."""
     token_value = token()
@@ -47,7 +55,7 @@ def api(path, payload=None):
     request = urllib.request.Request(
         base_url() + path, data=data,
         method='POST' if data is not None else 'GET', headers=headers)
-    with urllib.request.urlopen(request, timeout=30) as response:
+    with authorized_opener().open(request, timeout=30) as response:
         return json.load(response)
 
 

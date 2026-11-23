@@ -84,24 +84,29 @@ class Config:
             f"http://127.0.0.1:{port},http://localhost:{port},http://[::1]:{port}")
         tokens = _load_or_create_tokens(data_dir)
         agent_tokens, shared_agent_token = _load_agent_tokens(tokens.get("agent_token", ""))
-        owner_token = _load_owner_token(tokens.get("admin_token", ""))
+        effective_admin_token = os.environ.get("EMAGR_ADMIN_TOKEN", tokens.get("admin_token", ""))
+        owner_token = _load_owner_token(effective_admin_token)
+        trust_localhost = os.environ.get("EMAGR_TRUST_LOCALHOST", "").strip().lower() \
+            in ("1", "true", "yes", "on")
+        host = os.environ.get("EMAGR_HOST", "127.0.0.1")
+        if trust_localhost and host.strip("[]") not in ("127.0.0.1", "localhost", "::1"):
+            raise ValueError("EMAGR_TRUST_LOCALHOST=1 requires a loopback EMAGR_HOST")
         provider = os.environ.get("EMAGR_PROVIDER", os.environ.get("IMAGE_PROVIDER", "cloudflare")).lower()
         if provider not in {"cloudflare", "http", "mock"}:
             raise ValueError(f"unsupported EMAGR_PROVIDER: {provider}")
         return cls(
             data_dir=data_dir,
             web_path=Path(os.environ.get("EMAGR_WEB_PATH", str(package_dir / "web" / "index.html"))),
-            host=os.environ.get("EMAGR_HOST", "127.0.0.1"),
+            host=host,
             port=port,
             allowed_hosts=allowed_hosts,
             allowed_origins=allowed_origins,
             agent_token=shared_agent_token,
-            admin_token=os.environ.get("EMAGR_ADMIN_TOKEN", tokens.get("admin_token", "")),
+            admin_token=effective_admin_token,
             agent_tokens=agent_tokens,
             agent_id=os.environ.get("EMAGR_AGENT_ID", "agent-token"),
             owner_token=owner_token,
-            trust_localhost=os.environ.get("EMAGR_TRUST_LOCALHOST", "").strip().lower()
-            in ("1", "true", "yes", "on"),
+            trust_localhost=trust_localhost,
             max_request_bytes=_int("EMAGR_MAX_REQUEST_BYTES", 48 * 1024 * 1024, 1024, 512 * 1024 * 1024),
             max_image_bytes=_int("EMAGR_MAX_IMAGE_BYTES", 15 * 1024 * 1024, 1024, 256 * 1024 * 1024),
             max_image_pixels=_int("EMAGR_MAX_IMAGE_PIXELS", 40_000_000, 100, 500_000_000),

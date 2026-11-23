@@ -52,9 +52,10 @@ class AdapterTests(unittest.TestCase):
     def test_feedback_plugin_sends_bearer_and_json_content_type(self):
         plugin = load(ROOT / 'hermes_plugins/image_primitive/__init__.py', 'adapter_feedback')
         response = io.BytesIO(json.dumps({'events': []}).encode())
-        with patch.object(plugin.urllib.request, 'urlopen', return_value=response) as call:
+        with patch.object(plugin, 'authorized_opener') as opener:
+            opener.return_value.open.return_value = response
             plugin.api('/v1/artifacts', {'x': 1})
-        request = call.call_args.args[0]
+        request = opener.return_value.open.call_args.args[0]
         self.assertEqual(request.get_header('Authorization'), 'Bearer fake-agent-token')
         self.assertEqual(request.get_header('Content-type'), 'application/json')
 
@@ -89,9 +90,10 @@ class AdapterTests(unittest.TestCase):
     def test_cli_bridge_uses_bearer_token(self):
         cli = load(ROOT / 'hermes_tool.py', 'adapter_cli')
         response = io.BytesIO(json.dumps({'artifacts': []}).encode())
-        with patch.object(cli.urllib.request, 'urlopen', return_value=response) as call:
+        with patch.object(cli, 'authorized_opener') as opener:
+            opener.return_value.open.return_value = response
             cli.request('/v1/artifacts')
-        self.assertEqual(call.call_args.args[0].get_header('Authorization'),
+        self.assertEqual(opener.return_value.open.call_args.args[0].get_header('Authorization'),
                          'Bearer fake-agent-token')
 
     def test_image_gen_provider_sends_bearer_token(self):
@@ -107,9 +109,10 @@ class AdapterTests(unittest.TestCase):
             provider = load(ROOT / 'hermes_plugins/image_gen/image_primitive/__init__.py',
                             'adapter_imagegen')
         response = io.BytesIO(json.dumps({'artifacts': []}).encode())
-        with patch.object(provider.urllib.request, 'urlopen', return_value=response) as call:
+        with patch.object(provider, 'authorized_opener') as opener:
+            opener.return_value.open.return_value = response
             provider.service('/v1/artifacts/generate', {'prompt': 'x'})
-        self.assertEqual(call.call_args.args[0].get_header('Authorization'),
+        self.assertEqual(opener.return_value.open.call_args.args[0].get_header('Authorization'),
                          'Bearer fake-agent-token')
 
     def _load_imagegen(self):

@@ -23,6 +23,14 @@ def base_url():
         'IMAGE_PRIMITIVE_URL', 'http://127.0.0.1:8769')).rstrip('/')
 
 
+def authorized_opener():
+    """Token-bearing requests must never follow a redirect to another host."""
+    class NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, req, fp, code, msg, headers, newurl):
+            raise RuntimeError('unexpected redirect rejected for authenticated request')
+    return urllib.request.build_opener(NoRedirect)
+
+
 def token():
     """Read the scoped agent credential from env or a protected token file."""
     path = os.environ.get('EMAGR_AGENT_TOKEN_FILE', '')
@@ -48,7 +56,7 @@ def service(path, body=None, *, binary=False):
     request = urllib.request.Request(base_url() + path, data=data,
                                      method='POST' if data is not None else 'GET',
                                      headers=headers)
-    with urllib.request.urlopen(request, timeout=240) as response:
+    with authorized_opener().open(request, timeout=240) as response:
         if binary:
             return response.read(MAX_SOURCE_BYTES + 1), response.headers.get_content_type()
         return json.load(response)

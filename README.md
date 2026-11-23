@@ -201,9 +201,20 @@ the new service no longer serves it by default.
   directory. A mode-0600 agent token file exists at
   `~/.config/emagr/agent_token`; the unit and gateway are not auto-enabled.
 
+## Fifth review corrections
+
+- All token-bearing clients (both Hermes plugins and `hermes_tool.py`) use a
+  no-redirect opener and reject unexpected 30x responses. A two-server local
+  regression test asserts a redirected endpoint never receives the bearer token.
+- `EMAGR_ADMIN_TOKEN` is computed once and used as the default owner token;
+  explicit `EMAGR_OWNER_TOKEN`/`EMAGR_OWNER_TOKEN_FILE` overrides still win.
+- `EMAGR_TRUST_LOCALHOST=1` now fails startup on a non-loopback listener and
+  requires a loopback peer before auto-issuing a session. A local reverse proxy
+  can still defeat the peer check; do not expose that mode.
+
 ## Verification status
 
-`python3 -m unittest discover -s tests -t .` — 90 tests pass, covering real PNG
+`python3 -m unittest discover -s tests -t .` — 96 tests pass, covering real PNG
 decode, truncation/decompression limits, cross-origin rejection, Host/Content-Type/
 CSRF checks, agent scope isolation, the two-submission race, lease exclusivity,
 restart recovery, outside-mask pixel preservation, accept/reject/restore, SSE
