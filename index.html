@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Image Primitive</title>
+<style>
+body{font:15px system-ui;background:#12141a;color:#eee;margin:0;padding:24px}main{max-width:1100px;margin:auto}button,input,textarea,select{font:inherit}button{background:#536df1;color:white;border:0;border-radius:7px;padding:9px 12px;cursor:pointer}button:disabled{opacity:.4}input,textarea,select{background:#252935;color:white;border:1px solid #505563;border-radius:6px;padding:8px}textarea{width:100%;box-sizing:border-box}header,.tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}#stage{position:relative;display:inline-block;max-width:100%;line-height:0;background:#252935}#photo{max-width:100%;height:auto}#overlay{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;touch-action:none}#status{color:#bec9e1;white-space:pre-wrap}#thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}#thumbs img{height:90px;cursor:pointer;border:2px solid transparent}#thumbs img:hover{border-color:#7287ff}section{margin-top:20px}label{display:inline-flex;gap:6px;align-items:center}
+</style><main>
+<h1>Image Primitive</h1><p>Generate, import, select a region, comment, then request an edit.</p>
+<header><input id="prompt" size="52" placeholder="Describe the image to generate"><button id="generate">Generate</button><label>Import <input id="upload" type="file" accept="image/png,image/jpeg,image/webp"></label></header>
+<div class="tools"><label>Selection <select id="mode"><option value="rect">Rectangle</option><option value="brush">Brush</option></select></label><label>Brush radius <input id="radius" type="range" min="5" max="80" value="24"></label><button id="clear">Clear selection</button><span id="identity"></span></div>
+<div id="stage"><img id="photo" alt="Current image"><canvas id="overlay"></canvas></div>
+<section><textarea id="comment" rows="2" placeholder="Describe the change to the selected region"></textarea><div class="tools"><button id="annotate">Save annotation</button><button id="edit">Edit using latest annotation</button></div><div id="status" role="status"></div></section>
+<section><h2>Images</h2><div id="thumbs"></div></section>
+<script>
+const $=id=>document.getElementById(id);let current=null,painting=false,start=null,last=null,hasMask=false,latest=null;
+const mask=document.createElement('canvas'),ctx=mask.getContext('2d');const view=$('overlay'),vctx=view.getContext('2d');
+function status(s){$('status').textContent=s}
+async function api(url,body){const response=await fetch(url,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});let data=await response.json();if(!response.ok)throw Error(data.error||response.status);return data}
+function resize(){if(!$('photo').naturalWidth)return;mask.width=view.width=$('photo').naturalWidth;mask.height=view.height=$('photo').naturalHeight;draw()}
+function draw(){vctx.clearRect(0,0,view.width,view.height);vctx.drawImage(mask,0,0);}
+function clear(){ctx.clearRect(0,0,mask.width,mask.height);hasMask=false;draw()}
+async function show(meta){current=meta;latest=null;$('photo').onload=resize;$('photo').src=meta.url+'?v='+Date.now();$('identity').textContent=meta.id.slice(0,8)+' · revision '+meta.revision;status('Ready');}
+async function refresh(){const data=await api('/v1/images');$('thumbs').replaceChildren();for(const meta of data.images.reverse()){const img=document.createElement('img');img.src=meta.url;img.alt=meta.prompt||'Imported image';img.title=meta.prompt||meta.id;img.onclick=()=>show(meta);$('thumbs').append(img)}if(!current&&data.images.length)show(data.images[0]);}
+function position(e){const bounds=view.getBoundingClientRect();return{x:(e.clientX-bounds.left)*view.width/bounds.width,y:(e.clientY-bounds.top)*view.height/bounds.height}}
+function paint(a,b){ctx.fillStyle='rgba(255,255,255,1)';ctx.strokeStyle='rgba(255,255,255,1)';ctx.lineWidth=Number($('radius').value)*2;ctx.lineCap='round';ctx.lineJoin='round';if($('mode').value==='rect'){clear();ctx.fillRect(Math.min(a.x,b.x),Math.min(a.y,b.y),Math.abs(a.x-b.x),Math.abs(a.y-b.y))}else{ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();ctx.beginPath();ctx.arc(b.x,b.y,Number($('radius').value),0,2*Math.PI);ctx.fill()}hasMask=true;draw();vctx.globalAlpha=.32;vctx.drawImage(mask,0,0);vctx.globalAlpha=1}
+view.addEventListener('pointerdown',e=>{if(!current)return;painting=true;start=last=position(e);view.setPointerCapture(e.pointerId);if($('mode').value==='brush')paint(start,start)});
+view.addEventListener('pointermove',e=>{if(!painting)return;const next=position(e);paint($('mode').value==='rect'?start:last,next);last=next});
+view.addEventListener('pointerup',()=>painting=false);view.addEventListener('pointercancel',()=>painting=false);
+$('clear').onclick=clear;
+function fileData(file){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(file)})}
+$('upload').onchange=async e=>{try{if(!e.target.files[0])return;const meta=await api('/v1/images/import',{data_url:await fileData(e.target.files[0])});await show(meta);await refresh()}catch(error){status(error.message)}};
+$('generate').onclick=async()=>{try{status('Generating…');const meta=await api('/v1/images/generate',{prompt:$('prompt').value});await show(meta);await refresh()}catch(error){status(error.message)}};
+function maskData(){const exportCanvas=document.createElement('canvas');exportCanvas.width=mask.width;exportCanvas.height=mask.height;const x=exportCanvas.getContext('2d');x.fillStyle='black';x.fillRect(0,0,mask.width,mask.height);x.drawImage(mask,0,0);return exportCanvas.toDataURL('image/png')}
+$('annotate').onclick=async()=>{try{if(!current||!hasMask||!$('comment').value.trim())throw Error('Image, selection, and comment required');const result=await api('/v1/images/'+current.id+'/annotations',{revision:current.revision,annotations:[{comment:$('comment').value,mask_data_url:maskData()}]});latest=result.annotations[0];status('Saved annotation '+latest.id.slice(0,8))}catch(error){status(error.message)}};
+$('edit').onclick=async()=>{try{if(!latest)throw Error('Save an annotation first');status('Editing…');const meta=await api('/v1/images/'+current.id+'/edit',{revision:current.revision,annotation_ids:[latest.id]});await show(meta);await refresh()}catch(error){status(error.message)}};
+refresh().catch(e=>status(e.message));
+</script></main></html>

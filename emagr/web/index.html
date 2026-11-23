@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Emagr — visual workspace</title>
+<link rel="stylesheet" href="/web/styles/app.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="panel left">
+    <div class="brand">◈ Emagr</div>
+    <div class="sub">Live visual workspace</div>
+    <div class="section">Artifact library <span id="artifactCount" class="count"></span></div>
+    <div id="library" class="library"></div>
+    <div class="section">Import</div>
+    <input id="upload" type="file" accept="image/png,image/jpeg,image/webp">
+    <div class="section">Generate</div>
+    <textarea id="prompt" rows="3" placeholder="Describe an image…"></textarea>
+    <button id="generate" class="primary">Generate image</button>
+    <div class="section">Provider</div>
+    <div id="provider" class="sub">Checking…</div>
+  </aside>
+
+  <main class="center">
+    <div class="topbar">
+      <div>
+        <div id="imageTitle" class="title">Choose an artifact</div>
+        <div id="revisionLabel" class="sub">Live updates arrive over SSE</div>
+      </div>
+      <div class="top-actions">
+        <button id="fit" title="Fit to screen (F)">Fit</button>
+        <button id="actual" title="100% zoom (0)">100%</button>
+        <span id="zoomLabel" class="pill">100%</span>
+        <span id="streamState" class="pill off">stream off</span>
+      </div>
+    </div>
+    <div id="newRevisionBanner" class="banner" hidden>
+      A newer revision is available. Your active selection is preserved.
+      <button id="switchRevision">Switch</button>
+      <button id="compareRevision">Compare</button>
+      <button id="dismissBanner">Keep editing</button>
+    </div>
+    <div class="toolbar">
+      <button data-tool="pin" class="tool primary">✦ Point <kbd>P</kbd></button>
+      <button data-tool="rect" class="tool">▣ Rectangle <kbd>R</kbd></button>
+      <button data-tool="brush" class="tool">◉ Brush <kbd>B</kbd></button>
+      <button data-tool="eraser" class="tool">⌫ Eraser <kbd>E</kbd></button>
+      <button data-tool="lasso" class="tool">◇ Lasso <kbd>L</kbd></button>
+      <label>Brush <input id="brushSize" type="range" min="3" max="80" value="18"></label>
+      <button id="undo" title="Undo (Ctrl+Z)">Undo</button>
+      <button id="redo" title="Redo (Ctrl+Shift+Z)">Redo</button>
+      <button id="clearMask">Clear selection</button>
+    </div>
+    <div id="stage" class="stage">
+      <canvas id="view" class="view"></canvas>
+      <div id="empty" class="empty">Generate or import an image to begin.</div>
+    </div>
+    <div class="footer"><span id="status">Ready</span><span>Selections use source-image coordinates</span></div>
+  </main>
+
+  <aside class="panel right">
+    <div class="section">Annotation inspector</div>
+    <div id="selectionState" class="sub">No selection</div>
+    <textarea id="comment" rows="3" placeholder="What should change here? What must stay the same?"></textarea>
+    <button id="addDraft" class="primary">Add note to draft</button>
+    <div class="section">Drafts <span id="draftCount" class="count"></span></div>
+    <div id="drafts" class="list"></div>
+    <div class="row-buttons">
+      <button id="submit" class="primary" disabled>Submit review</button>
+      <button id="discard">Discard draft</button>
+    </div>
+    <div class="section">Saved annotations</div>
+    <div id="annotations" class="list"></div>
+    <div class="section">Revision timeline</div>
+    <div id="revisions" class="list"></div>
+  </aside>
+
+  <section class="bottom">
+    <div class="section">Live job timeline</div>
+    <div id="jobs" class="jobs"></div>
+  </section>
+</div>
+<div id="compareModal" class="modal" hidden>
+  <div class="modal-body">
+    <button id="closeCompare" class="close">Close</button>
+    <div class="compare-grid">
+      <div><div class="sub">Left</div><img id="compareLeft" alt="left revision"></div>
+      <div><div class="sub">Right</div><img id="compareRight" alt="right revision"></div>
+    </div>
+  </div>
+</div>
+<script type="module" src="/web/src/app.js"></script>
+</body>
+</html>

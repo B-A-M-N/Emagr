@@ -1,0 +1,22 @@
+[Unit]
+Description=Emagr local visual workspace
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/bamn/Emagr
+Environment=EMAGR_HOST=127.0.0.1
+Environment=EMAGR_PORT=8769
+Environment=EMAGR_PROVIDER=cloudflare
+# Supply the scoped agent credential from a protected file or systemd credential.
+# Emagr never prints the value. Do not put tokens in browser-accessible metadata.
+Environment=EMAGR_AGENT_TOKEN_FILE=/home/bamn/.config/emagr/agent_token
+ExecStart=/usr/bin/python3 -m emagr serve --host 127.0.0.1 --port 8769
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=read-only
+
+[Install]
+WantedBy=default.target

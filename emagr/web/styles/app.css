@@ -1,0 +1,38 @@
+:root{font-family:Inter,system-ui,-apple-system,sans-serif;color:#e9ecf6;background:#0e1117}
+*{box-sizing:border-box}body{margin:0;overflow:hidden}
+.shell{display:grid;grid-template-columns:220px minmax(320px,1fr) 320px;grid-template-rows:1fr 126px;height:100vh;min-height:620px}
+.panel{background:#151a23;overflow:auto;padding:14px}.left{border-right:1px solid #303847}.right{border-left:1px solid #303847}
+.bottom{grid-column:2/4;background:#111722;border-top:1px solid #303847;padding:8px 16px;overflow:auto}
+.center{display:flex;flex-direction:column;overflow:hidden;min-width:0}
+.brand{font-weight:750;font-size:18px;margin-bottom:2px}.sub{color:#9aa5b8;font-size:12px}
+.title{font-size:16px;font-weight:650}.count{color:#9aa5b8;font-size:11px}
+.section{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:#aab5cc;margin:16px 0 8px}
+button,input,textarea{font:inherit}button{border:1px solid #3b4352;background:#242b39;color:#e7edff;border-radius:8px;padding:7px 10px;cursor:pointer}
+button:hover{background:#344052}button:disabled{opacity:.45;cursor:not-allowed}.primary{background:#7c6df1;border-color:#9689fb;color:#fff}
+.primary:hover{background:#6758e0}.tool.primary{background:#5b4dd0}.small{padding:3px 7px;font-size:11px}
+textarea,input[type=file]{width:100%;background:#0f141e;color:#e7edff;border:1px solid #3b4352;border-radius:8px;padding:8px;margin-bottom:8px}
+input[type=range]{vertical-align:middle;width:90px}
+.library{display:flex;flex-direction:column;gap:6px}
+.artifact{display:flex;gap:8px;align-items:center;text-align:left;width:100%;padding:5px}.artifact.active{outline:2px solid #8f82f5}
+.artifact img{width:42px;height:42px;object-fit:cover;border-radius:5px;background:#272d3b}.artifact .name{font-size:11px;line-height:1.25}
+.topbar{padding:10px 16px;border-bottom:1px solid #303847;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.top-actions{display:flex;align-items:center;gap:7px}.pill{border:1px solid #3b4352;border-radius:99px;padding:2px 8px;font-size:11px;color:#c8d2e8}
+.pill.off{color:#e8a0a0;border-color:#71414a}.pill.on{color:#9fe0b4;border-color:#3b6a4d}
+.toolbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px 14px;border-bottom:1px solid #303847}
+kbd{font-size:9px;opacity:.6;margin-left:3px}
+.banner{background:#3b2d1d;color:#ffdca8;padding:8px 14px;font-size:12px;display:flex;gap:8px;align-items:center}
+.stage{flex:1;overflow:hidden;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at center,#202839,#10141d);position:relative}
+.view{touch-action:none;cursor:crosshair;max-width:100%;max-height:100%}.empty{color:#9aa5b8;font-size:13px}
+.footer{display:flex;justify-content:space-between;padding:7px 14px;border-top:1px solid #303847;color:#9aa5b8;font-size:11px}
+.list{display:flex;flex-direction:column;gap:6px}.card{background:#1b2230;border:1px solid #333c4d;border-radius:8px;padding:7px;font-size:12px}
+.card .head{display:flex;justify-content:space-between;gap:6px;align-items:center}.card p{margin:5px 0;color:#cbd5e8;white-space:pre-wrap;word-break:break-word}
+.tag{font-size:10px;border-radius:99px;padding:2px 7px;background:#2b3446;color:#cbd5e8}
+.tag.accepted{background:#214b34;color:#9fe0b4}.tag.candidate{background:#4a3a1e;color:#ffdca8}
+.tag.rejected,.tag.failed{background:#522a30;color:#ffb3bd}.tag.processing{background:#273f5c;color:#a9cdfa}
+.tag.completed{background:#214b34;color:#9fe0b4}.tag.queued{background:#3a4050;color:#d4dbea}
+.row-buttons{display:flex;gap:6px;margin-top:8px}.row-buttons button{flex:1}
+.jobs{display:flex;gap:8px;flex-wrap:wrap}.job{min-width:220px;max-width:320px}
+.modal{position:fixed;inset:0;background:#000b;display:flex;align-items:center;justify-content:center;z-index:50}
+.modal-body{background:#151a23;border:1px solid #3b4352;border-radius:12px;padding:14px;max-width:92vw;max-height:92vh;overflow:auto}
+.compare-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.compare-grid img{max-width:44vw;max-height:70vh}
+.close{float:right}.note-edit{width:100%;margin:4px 0}.muted{color:#9aa5b8}

@@ -1,0 +1,11 @@
+name: image-primitive
+version: 0.3.1
+description: Image Primitive annotation inbox and review tools
+provides_tools:
+  - image_annotation_edit
+  - image_artifact_inspect
+  - image_feedback_ack
+  - image_feedback_inbox
+  - image_review_process
+  - image_review_queue
+  - image_review_wait
