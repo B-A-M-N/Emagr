@@ -257,8 +257,32 @@ function wireControls() {
   window.addEventListener('resize', () => editor.render());
 }
 
+async function ensurePaired() {
+  const response = await fetch('/v1/session', { credentials: 'same-origin' });
+  const info = await response.json();
+  if (info.authenticated) return true;
+  const overlay = document.getElementById('pairing');
+  const form = document.getElementById('pairingForm');
+  const error = document.getElementById('pairingError');
+  overlay.hidden = false;
+  return new Promise(resolve => {
+    form.onsubmit = async event => {
+      event.preventDefault();
+      error.textContent = '';
+      const result = await fetch('/v1/session', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ owner_token: document.getElementById('ownerToken').value }),
+      });
+      if (result.ok) { overlay.hidden = true; resolve(true); }
+      else { error.textContent = 'Owner credential was rejected.'; }
+    };
+  });
+}
+
 async function start() {
   window.__emagr = { editor, state };  // inspection hook for browser tests
+  if (!await ensurePaired()) return;
   wireControls();
   await refresh();
   if (state.currentId) restoreDrafts();

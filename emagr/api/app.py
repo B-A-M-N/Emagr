@@ -1,6 +1,7 @@
 """Thin HTTP API: validate request, call a service, translate result to a response."""
 from __future__ import annotations
 
+import hmac
 import json
 import re
 import secrets
@@ -11,13 +12,14 @@ from http.server import BaseHTTPRequestHandler
 from urllib.parse import parse_qs, urlparse
 
 from .. import __version__
-from ..core.errors import AuthorizationError, EmagrError, InvalidRequest, JobConflict, NotFound
+from ..core.errors import (AuthenticationError, AuthorizationError, EmagrError,
+                           InvalidRequest, JobConflict, NotFound)
 from ..providers.cloudflare import CloudflareProvider
 from ..providers.http import HttpProvider, MockProvider
 from ..storage.blobs import BlobStore
 from ..storage.database import Database
 from ..storage.repository import Repository
-from .auth import Principal, authenticate
+from .auth import Principal, authenticate, parse_cookies
 from .events import EventBus
 from .service import EmagrService
 
@@ -152,18 +154,54 @@ class Handler(BaseHTTPRequestHandler):
 
         if method == "GET" and path == "/":
             html = cfg.web_path.read_bytes()
-            session, csrf = cfg.sessions.create()
+            session = csrf = None
+            if cfg.trust_localhost:
+                session, csrf = cfg.sessions.create()
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(html)))
             self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Emagr-Pairing-Required", "0" if session else "1")
             self.send_header("Content-Security-Policy", CSP)
             self.send_header("X-Content-Type-Options", "nosniff")
-            self.send_header("Set-Cookie", f"emagr_session={session}; HttpOnly; SameSite=Strict; Path=/")
-            self.send_header("Set-Cookie", f"emagr_csrf={csrf}; SameSite=Strict; Path=/")
+            if session:
+                self.send_header("Set-Cookie", f"emagr_session={session}; HttpOnly; SameSite=Strict; Path=/")
+                self.send_header("Set-Cookie", f"emagr_csrf={csrf}; SameSite=Strict; Path=/")
             self.end_headers()
             self.wfile.write(html)
             return
+
+        if method == "GET" and path == "/v1/session":
+            cookies = parse_cookies(self.headers.get("Cookie", ""))
+            session_id = cookies.get("emagr_session", "")
+            csrf_cookie = cookies.get("emagr_csrf", "")
+            ok = cfg.sessions.verify(session_id, csrf_cookie)
+            return self.respond(200, {"authenticated": ok,
+                                      "csrf": csrf_cookie if ok else "",
+                                      "pairing_required": not cfg.trust_localhost})
+
+        if method == "POST" and path == "/v1/session":
+            body = self.body()
+            supplied = body.get("owner_token", "")
+            if not cfg.owner_token or not isinstance(supplied, str) or \
+                    not hmac.compare_digest(supplied, cfg.owner_token):
+                raise AuthenticationError("invalid owner credential")
+            session, csrf = cfg.sessions.create()
+            self.send_response(201)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Set-Cookie", f"emagr_session={session}; HttpOnly; SameSite=Strict; Path=/")
+            self.send_header("Set-Cookie", f"emagr_csrf={csrf}; SameSite=Strict; Path=/")
+            payload = json.dumps({"authenticated": True, "csrf": csrf}).encode()
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+            return
+
+        if method == "POST" and path == "/v1/session/logout":
+            cookies = parse_cookies(self.headers.get("Cookie", ""))
+            cfg.sessions.revoke(cookies.get("emagr_session", ""))
+            return self.respond(200, {"authenticated": False})
 
         if method == "GET" and path == "/healthz":
             return self.respond(200, {"status": "ok", "service": "emagr", "version": __version__})

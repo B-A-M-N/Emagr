@@ -359,13 +359,15 @@ class EmagrService:
         annotations = self.repo.annotations_by_ids(job["annotation_ids"])
         if len(annotations) != len(job["annotation_ids"]):
             raise InvalidRequest("one or more annotations were deleted before publication")
+        permitted = []
         for annotation in annotations.values():
             if annotation["revision_id"] != job["base_revision_id"] or \
                     not annotation.get("mask_blob_id"):
                 raise InvalidRequest("annotation does not belong to this task's source revision")
-            mask_raw, _ = self.repo.read_blob(annotation["mask_blob_id"])
-            if not mask_ops.verify_mask_preservation(source_raw, decoded.raw, mask_raw):
-                raise InvalidGeneratedOutput("published output altered pixels outside the mask")
+            permitted.append(self.repo.read_blob(annotation["mask_blob_id"])[0])
+        combined = mask_ops.union_masks(permitted)
+        if not mask_ops.verify_mask_preservation(source_raw, decoded.raw, combined):
+            raise InvalidGeneratedOutput("published output altered pixels outside the selected regions")
         blob_id = self.repo.put_blob(decoded, kind="image")
         revision = self.repo.complete_agent_candidate(
             job_id, owner, token, blob_id=blob_id, parent_revision_id=parent["id"],

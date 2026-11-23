@@ -180,9 +180,30 @@ the new service no longer serves it by default.
 - Added `packaging/emagr.service` and a Git repository with a `.gitignore`
   that excludes credentials and runtime data.
 
+## Fourth review corrections
+
+- `GET /` no longer grants human authority. The browser shows an owner-pairing
+  form; `POST /v1/session` requires the owner credential (`EMAGR_OWNER_TOKEN` /
+  `EMAGR_OWNER_TOKEN_FILE`, defaulting to the admin token) before issuing a
+  server-side session. `GET /v1/session` reports pairing state. An explicit
+  `EMAGR_TRUST_LOCALHOST=1` opt-in restores the old auto-session behaviour for
+  isolated local use only.
+- Hermes image generation now uses one authenticated client for JSON and binary
+  revision downloads, validates that the download path is a relative Emagr
+  artifact path, and enforces MIME/size limits. An installed-provider integration
+  test generates through the mock backend and decodes the saved image.
+- Both Hermes adapters accept `EMAGR_AGENT_TOKEN_FILE` with a permission check;
+  group/world-readable token files are rejected.
+- Multi-annotation agent publishing validates one union of the permitted masks,
+  so a change inside any selected region is valid and changes outside all
+  regions are rejected.
+- `packaging/emagr.service` no longer conflicts with the writable default data
+  directory. A mode-0600 agent token file exists at
+  `~/.config/emagr/agent_token`; the unit and gateway are not auto-enabled.
+
 ## Verification status
 
-`python3 -m unittest discover -s tests -t .` — 81 tests pass, covering real PNG
+`python3 -m unittest discover -s tests -t .` — 90 tests pass, covering real PNG
 decode, truncation/decompression limits, cross-origin rejection, Host/Content-Type/
 CSRF checks, agent scope isolation, the two-submission race, lease exclusivity,
 restart recovery, outside-mask pixel preservation, accept/reject/restore, SSE

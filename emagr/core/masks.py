@@ -44,6 +44,28 @@ def mask_bytes_to_data_url(png: bytes) -> str:
     return "data:image/png;base64," + base64.b64encode(png).decode()
 
 
+def union_masks(mask_pngs: list[bytes]) -> bytes:
+    """Combine disjoint selection masks into one permitted-change region."""
+    if not mask_pngs:
+        raise InvalidRequest("at least one selection mask is required")
+    from PIL import ImageChops
+    combined = None
+    size = None
+    for png in mask_pngs:
+        with Image.open(io.BytesIO(png)) as image:
+            layer = image.convert("L")
+            if size is None:
+                size = layer.size
+                combined = layer.copy()
+            elif layer.size != size:
+                raise InvalidRequest("selection mask dimensions do not match")
+            else:
+                combined = ImageChops.lighter(combined, layer)
+    buffer = io.BytesIO()
+    combined.save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
 def verify_mask_preservation(source_png: bytes, output_png: bytes, mask_png: bytes) -> bool:
     """Centrally enforce: every pixel outside the permitted mask is unchanged."""
     with Image.open(io.BytesIO(source_png)) as src, \

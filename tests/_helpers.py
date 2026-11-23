@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import base64
 import io
+import json
 import os
 import tempfile
 import threading
@@ -104,10 +105,11 @@ class HttpTestCase(ServiceTestCase):
     def _new_cookie(self) -> str:
         conn = HTTPConnection("127.0.0.1", self.port, timeout=10)
         try:
-            conn.request("GET", "/")
+            payload = json.dumps({"owner_token": self.cfg.owner_token}).encode()
+            conn.request("POST", "/v1/session", payload,
+                         {"Content-Type": "application/json"})
             response = conn.getresponse()
-            self.assertEqual(response.status, 200)
-            response.read()
+            self.assertEqual(response.status, 201, response.read())
             cookies = {}
             for name, value in response.getheaders():
                 if name.lower() == "set-cookie":

@@ -23,19 +23,44 @@ def base_url():
         'IMAGE_PRIMITIVE_URL', 'http://127.0.0.1:8769')).rstrip('/')
 
 
-def service(path, body=None):
-    token = os.environ.get('EMAGR_AGENT_TOKEN', '')
-    if not token:
-        raise RuntimeError('EMAGR_AGENT_TOKEN is required for Emagr API access')
+def token():
+    """Read the scoped agent credential from env or a protected token file."""
+    path = os.environ.get('EMAGR_AGENT_TOKEN_FILE', '')
+    if path:
+        target = Path(path).expanduser()
+        mode = target.stat().st_mode & 0o777
+        if mode & 0o077:
+            raise RuntimeError('EMAGR_AGENT_TOKEN_FILE must not be group/world readable')
+        value = target.read_text().strip()
+    else:
+        value = os.environ.get('EMAGR_AGENT_TOKEN', '')
+    if not value:
+        raise RuntimeError('EMAGR_AGENT_TOKEN (or EMAGR_AGENT_TOKEN_FILE) is required for Emagr API access')
+    return value
+
+
+def service(path, body=None, *, binary=False):
+    token_value = token()
     data = None if body is None else json.dumps(body).encode()
-    headers = {'Authorization': 'Bearer ' + token}
+    headers = {'Authorization': 'Bearer ' + token_value}
     if data is not None:
         headers['Content-Type'] = 'application/json'
     request = urllib.request.Request(base_url() + path, data=data,
                                      method='POST' if data is not None else 'GET',
                                      headers=headers)
     with urllib.request.urlopen(request, timeout=240) as response:
+        if binary:
+            return response.read(MAX_SOURCE_BYTES + 1), response.headers.get_content_type()
         return json.load(response)
+
+
+def artifact_image_path(path):
+    """Only relative Emagr revision-image paths may receive the bearer token."""
+    import re
+    if not isinstance(path, str) or not re.fullmatch(
+            r'/v1/(?:artifacts|images)/[a-f0-9]{32}/revisions/[1-9][0-9]*', path):
+        raise ValueError('refusing to authenticate a non-Emagr image URL')
+    return path
 
 
 def full_mask_data_url(width, height):
@@ -120,7 +145,10 @@ class PrimitiveImageGenProvider(ImageGenProvider):
         return 'Emagr (image workspace)'
 
     def is_available(self):
-        return bool(os.environ.get('EMAGR_AGENT_TOKEN'))
+        try:
+            return bool(token())
+        except Exception:
+            return False
 
     def list_models(self):
         return [{'id': 'emagr-default', 'display': 'Emagr configured provider',
@@ -157,10 +185,8 @@ class PrimitiveImageGenProvider(ImageGenProvider):
                 modality = 'text'
             revisions = artifact.get('revisions') or []
             revision = revisions[-1] if revisions else {}
-            url_path = revision.get('url') or artifact['url']
-            with urllib.request.urlopen(base_url() + url_path, timeout=30) as response:
-                binary = response.read(MAX_SOURCE_BYTES + 1)
-                mime = response.headers.get_content_type()
+            url_path = artifact_image_path(revision.get('url') or artifact['url'])
+            binary, mime = service(url_path, binary=True)
             if len(binary) > MAX_SOURCE_BYTES:
                 raise ValueError('image response too large')
             ext = {'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp'}[mime]

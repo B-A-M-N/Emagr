@@ -12,7 +12,8 @@ from dataclasses import dataclass
 from ..core.errors import AuthenticationError, AuthorizationError, InvalidRequest, UnsupportedMediaType
 
 MUTATIONS = {"POST", "PUT", "PATCH", "DELETE"}
-PUBLIC_GETS = {"/", "/healthz", "/readyz", "/v1/config", "/v1/providers"}
+PUBLIC_GETS = {"/", "/healthz", "/readyz", "/v1/config", "/v1/providers", "/v1/session"}
+PAIRING_PATHS = {"/v1/session"}
 
 
 @dataclass(frozen=True)
@@ -60,6 +61,9 @@ def authenticate(method: str, headers, cfg, path: str = "") -> Principal:
             same_origin = normalized in (f"http://{host}", f"https://{host}")
             if normalized not in cfg.allowed_origins and not same_origin:
                 raise AuthorizationError("untrusted Origin rejected")
+
+    if method == "POST" and path in PAIRING_PATHS:
+        return Principal("public")
 
     authorization = headers.get("Authorization", "")
     if authorization.startswith("Bearer "):

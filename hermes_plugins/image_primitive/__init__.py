@@ -6,7 +6,9 @@ suppress further delivery without processing work.
 """
 import json
 import os
+import stat
 import threading
+from pathlib import Path
 import time
 import urllib.error
 import urllib.request
@@ -19,13 +21,27 @@ def base_url():
         'IMAGE_PRIMITIVE_URL', 'http://127.0.0.1:8769')).rstrip('/')
 
 
+def token():
+    """Read the scoped agent credential from env or a protected token file."""
+    path = os.environ.get('EMAGR_AGENT_TOKEN_FILE', '')
+    if path:
+        target = Path(path).expanduser()
+        mode = stat.S_IMODE(target.stat().st_mode)
+        if mode & 0o077:
+            raise RuntimeError('EMAGR_AGENT_TOKEN_FILE must not be group/world readable')
+        value = target.read_text().strip()
+    else:
+        value = os.environ.get('EMAGR_AGENT_TOKEN', '')
+    if not value:
+        raise RuntimeError('EMAGR_AGENT_TOKEN (or EMAGR_AGENT_TOKEN_FILE) is required for Emagr API access')
+    return value
+
+
 def api(path, payload=None):
     """Authenticated same-origin JSON client. No credentials are ever logged."""
-    token = os.environ.get('EMAGR_AGENT_TOKEN', '')
-    if not token:
-        raise RuntimeError('EMAGR_AGENT_TOKEN is required for Emagr API access')
+    token_value = token()
     data = None if payload is None else json.dumps(payload).encode()
-    headers = {'Authorization': 'Bearer ' + token}
+    headers = {'Authorization': 'Bearer ' + token_value}
     if data is not None:
         headers['Content-Type'] = 'application/json'
     request = urllib.request.Request(

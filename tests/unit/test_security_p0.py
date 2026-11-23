@@ -4,6 +4,9 @@ from __future__ import annotations
 import json
 import unittest
 from http.client import HTTPConnection
+from io import BytesIO
+
+from PIL import Image, ImageDraw
 
 from emagr.core.errors import AuthorizationError, InvalidGeneratedOutput, InvalidRequest, LeaseExpired
 from tests._helpers import HttpTestCase, ServiceTestCase, data_url, mask_bytes, png_bytes
@@ -18,6 +21,37 @@ class HumanSessionTests(HttpTestCase):
         conn.request("POST", f"/v1/revisions/{revision_id}/branch", payload, merged)
         response = conn.getresponse()
         return response.status, response.read(), response.getheaders()
+
+    def test_workspace_root_does_not_grant_human_authority(self):
+        artifact = self.asset()
+        boot = HTTPConnection("127.0.0.1", self.port, timeout=10)
+        self.addCleanup(boot.close)
+        boot.request("GET", "/")
+        response = boot.getresponse()
+        self.assertEqual(response.status, 200)
+        self.assertEqual(response.read(), self.cfg.web_path.read_bytes())
+        self.assertFalse(any(k.lower() == "set-cookie" for k, _ in response.getheaders()))
+        conn = self.connection()
+        status, raw, _ = self._post_branch(
+            conn, artifact["accepted_revision_id"],
+            headers={"Cookie": "", "X-CSRF-Token": ""},
+            body={"expected_head": artifact["accepted_revision_id"]})
+        self.assertEqual(status, 401, raw)
+
+    def test_owner_pairing_requires_correct_credential(self):
+        conn = self.connection()
+        conn.request("POST", "/v1/session", "{\"owner_token\":\"wrong\"}",
+                     {"Content-Type": "application/json"})
+        response = conn.getresponse()
+        self.assertEqual(response.status, 401)
+        response.read()
+        conn.request("POST", "/v1/session",
+                     json.dumps({"owner_token": self.cfg.owner_token}),
+                     {"Content-Type": "application/json"})
+        response = conn.getresponse()
+        self.assertEqual(response.status, 201)
+        paired = json.loads(response.read())
+        self.assertTrue(paired["authenticated"])
 
     def test_fabricated_cookie_pair_is_not_authentication(self):
         artifact = self.asset()
@@ -116,6 +150,42 @@ class LeaseAndPublicationTests(ServiceTestCase):
                 job["id"], "owner-A", data_url(png_bytes(color=(0, 0, 255, 255))))
         artifact_id = self.repo.get_job(job["id"])["artifact_id"]
         self.assertEqual(len(self.repo.list_revisions(artifact_id)), before)
+
+    @staticmethod
+    def _altered(box, color=(0, 0, 255, 255)) -> bytes:
+        image = Image.open(BytesIO(png_bytes())).convert("RGBA")
+        ImageDraw.Draw(image).rectangle(box, fill=color)
+        buffer = BytesIO()
+        image.save(buffer, format="PNG")
+        return buffer.getvalue()
+
+    def test_multi_annotation_publish_accepts_union_of_masks(self):
+        artifact = self.asset()
+        first = self.service.add_annotations(artifact["id"], 1, [
+            {"comment": "region A", "mask_data_url": data_url(mask_bytes(box=(8, 8, 24, 24)))}])[0]
+        second = self.service.add_annotations(artifact["id"], 1, [
+            {"comment": "region B", "mask_data_url": data_url(mask_bytes(box=(40, 40, 56, 56)))}])[0]
+        job = self.service.create_submission(
+            artifact["id"], 1, [first["id"], second["id"]],
+            execution_type="agent_task", assigned_agent_id="owner-A")
+        self.service.claim_job(job["id"], "owner-A")
+        edited = self._altered((8, 8, 23, 23))
+        self.service.publish_candidate(job["id"], "owner-A", data_url(edited))
+        self.assertEqual(self.repo.get_job(job["id"])["status"], "completed")
+
+    def test_multi_annotation_publish_rejects_pixels_outside_union(self):
+        artifact = self.asset()
+        first = self.service.add_annotations(artifact["id"], 1, [
+            {"comment": "region A", "mask_data_url": data_url(mask_bytes(box=(8, 8, 24, 24)))}])[0]
+        second = self.service.add_annotations(artifact["id"], 1, [
+            {"comment": "region B", "mask_data_url": data_url(mask_bytes(box=(40, 40, 56, 56)))}])[0]
+        job = self.service.create_submission(
+            artifact["id"], 1, [first["id"], second["id"]],
+            execution_type="agent_task", assigned_agent_id="owner-A")
+        self.service.claim_job(job["id"], "owner-A")
+        outside = self._altered((30, 30, 38, 38))
+        with self.assertRaises(InvalidGeneratedOutput):
+            self.service.publish_candidate(job["id"], "owner-A", data_url(outside))
 
     def test_publish_rejects_cross_artifact_parent(self):
         _, _, job, _ = self._claimed_job()

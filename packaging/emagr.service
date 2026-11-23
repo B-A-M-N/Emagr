@@ -16,7 +16,8 @@ Restart=on-failure
 RestartSec=3
 NoNewPrivileges=true
 PrivateTmp=true
-ProtectHome=read-only
+# Emagr's default state lives under /home/bamn/Emagr/data, so home must be writable.
+ProtectHome=false
 
 [Install]
 WantedBy=default.target
