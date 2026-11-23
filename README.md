@@ -154,9 +154,35 @@ the new service no longer serves it by default.
   `EMAGR_ALLOWED_IMAGE_ROOTS` for local files and
   `EMAGR_ALLOWED_REFERENCE_HOSTS` for HTTPS hosts.
 
+## Third review corrections
+
+- Human authority now requires a server-issued session created by `GET /`.
+  The readable CSRF cookie is bound to that HttpOnly session; fabricated
+  cookie/header pairs, anonymous sensitive reads and revoked sessions are
+  rejected. Sensitive reads, SSE and mutations all authenticate.
+- Agent identity comes from the bearer credential (`EMAGR_AGENT_TOKENS` maps
+  distinct tokens to agent IDs, or `EMAGR_AGENT_ID` names a shared token).
+  `X-Agent-Id` is ignored. Assigned jobs are claimed only by that agent inside
+  the transaction. `EMAGR_AGENT_TOKEN_FILE` supplies a scoped token from a
+  protected file for supervised deployments.
+- Lease expiry and fencing tokens are mandatory for completion, failure,
+  release and agent publication. Agent-published output is checked for mask
+  preservation, source-revision lineage and branch-head CAS in one transaction.
+- Branch creation inserts the candidate and CASes the head in one transaction;
+  `expected_head` is required and `force` must be a real boolean. Review
+  accept/reject/restore transitions are single transactions.
+- SSE replay emits a resync marker when the replay limit truncates the backlog.
+  `job.conflicted` is registered in the browser, conflicted jobs show a
+  "Review detached candidate" action, and Hermes wait results carry the
+  conflict note.
+- HTTPS reference images reject redirects and internal/reserved addresses in
+  addition to the explicit host allowlist.
+- Added `packaging/emagr.service` and a Git repository with a `.gitignore`
+  that excludes credentials and runtime data.
+
 ## Verification status
 
-`python3 -m unittest discover -s tests -t .` — 69 tests pass, covering real PNG
+`python3 -m unittest discover -s tests -t .` — 81 tests pass, covering real PNG
 decode, truncation/decompression limits, cross-origin rejection, Host/Content-Type/
 CSRF checks, agent scope isolation, the two-submission race, lease exclusivity,
 restart recovery, outside-mask pixel preservation, accept/reject/restore, SSE
