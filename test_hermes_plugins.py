@@ -67,11 +67,12 @@ class HermesPluginTests(unittest.TestCase):
             fake = FakeContext()
             plugin.register(fake)
             self.assertEqual(fake.provider.name, 'image-primitive-gen')
-            with patch.object(plugin, 'service', return_value={'id': 'c' * 32, 'revision': 1, 'url': '/image'}), \
-                 patch.object(plugin.urllib.request, 'urlopen') as urlopen:
-                response = urlopen.return_value.__enter__.return_value
-                response.read.return_value = b'\x89PNG\r\n\x1a\nimage'
-                response.headers.get_content_type.return_value = 'image/png'
+            def fake_service(path, body=None, binary=False):
+                if binary:
+                    return b'\x89PNG\r\n\x1a\nimage', 'image/png'
+                return {'id': 'c' * 32, 'revision': 1,
+                        'url': f'/v1/artifacts/{"c" * 32}/revisions/1'}
+            with patch.object(plugin, 'service', side_effect=fake_service):
                 result = fake.provider.generate('owl')
             self.assertTrue(result['success'], result)
             self.assertEqual(result['modality'], 'text')
